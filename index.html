@@ -1,132 +1,58 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Magic World — Hand 3D</title>
-<style>
-:root{--glass:rgba(13,18,38,.68);--line:rgba(255,255,255,.2);--glow:#8df7ff}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070a18;color:white;font-family:system-ui,Segoe UI,sans-serif}
-#video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:saturate(1.12) contrast(1.03)}
-#three{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-.shade{position:fixed;inset:0;background:linear-gradient(180deg,rgba(4,7,20,.35),transparent 30%,transparent 60%,rgba(4,7,20,.78));pointer-events:none}
-header{position:fixed;top:18px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center;z-index:5;gap:12px}
-.brand{font-weight:900;letter-spacing:.08em;font-size:clamp(18px,3vw,30px);text-shadow:0 0 18px #58dfff}
-.brand span{color:#ff8bd7}
-.pill,.control{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);border-radius:999px;padding:10px 15px;color:white}
-#status{font-size:12px;max-width:46vw}
-#start{cursor:pointer;border:0;background:linear-gradient(110deg,#6d5cff,#ee58bb,#ffb14e);font-weight:800;box-shadow:0 5px 25px #8e4cff66}
-#start:disabled{opacity:.6;cursor:wait}
-#hint{position:fixed;top:82px;left:50%;transform:translateX(-50%);z-index:4;text-align:center;background:var(--glass);border:1px solid var(--line);padding:9px 16px;border-radius:16px;font-size:13px;max-width:90vw}
-#menu{position:fixed;bottom:0;left:0;right:0;z-index:6;padding:12px 12px max(14px,env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,var(--glass) 20%);backdrop-filter:blur(14px)}
-#items{display:flex;gap:9px;overflow-x:auto;padding:10px 2px 5px;scrollbar-width:thin}
-.item{flex:0 0 auto;min-width:86px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.09);color:white;padding:9px 11px;cursor:pointer;text-align:center;font-size:12px}
-.item b{display:block;font-size:23px;margin-bottom:3px}.item.active{background:linear-gradient(135deg,#6d5cff99,#ed58bb88);border-color:#fff;box-shadow:0 0 18px #b16bff88}
-#bottomrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:#e5e8ff}
-#bottomrow .tips{opacity:.85}
-#permission{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2d1d66,#080b1b 65%);padding:22px}
-.panel{width:min(520px,100%);background:rgba(15,19,43,.88);border:1px solid #ffffff33;border-radius:26px;padding:28px;text-align:center;box-shadow:0 20px 80px #0009}
-.panel h1{font-size:34px;margin:0 0 8px}.panel h1 span{color:#ff8bd7}.panel p{color:#d5d9ef;line-height:1.5}
-.panel button{border:0;border-radius:999px;padding:14px 25px;background:linear-gradient(100deg,#6d5cff,#ed58bb,#ffb14e);color:white;font-size:16px;font-weight:800;cursor:pointer}
-.small{font-size:11px!important;color:#aeb6d7!important}
-#fallback{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;background:#10162acc;padding:12px 16px;border-radius:14px}
-@media(max-width:600px){header{top:10px;left:10px;right:10px}.pill{padding:8px 10px}#hint{top:65px;font-size:11px}#menu{padding-left:7px;padding-right:7px}.item{min-width:76px}}
-</style>
-</head>
-<body>
-<video id="video" autoplay playsinline muted></video>
-<canvas id="three"></canvas><div class="shade"></div>
-<header><div class="brand">✨ MAGIC <span>WORLD</span></div><div class="pill" id="status">Камера қосылмаған</div><button id="start" class="pill">Камераны қосу</button></header>
-<div id="hint">Қолыңды камераға көрсет: қозғалт — жылжыт, 🤏 — үлкейт/кішірейт, ✋ — жарқыл</div>
-<div id="fallback">Қол анықталмады — алақаныңды камераға жақындат.</div>
-<div id="menu"><div id="items"></div><div id="bottomrow"><span class="tips">🤏 Pinch: өлшемі · ✋ Ашық алақан: жарқыл · ✊ Жұдырық: келесі түс</span><span id="selected">Жүрек</span></div></div>
-<div id="permission"><div class="panel"><h1>✨ MAGIC <span>WORLD</span></h1><p>Камера арқылы қол қимылымен басқарылатын түрлі-түсті 3D әлем.</p><p>Камераға рұқсат беріп, қолыңды көрсет. Эффектіні төменгі мәзірден таңда.</p><button id="enter">Бастау · Камераны қосу</button><p class="small">Камера бейнесі осы бетте ғана көрсетіледі. Ешқайда жіберілмейді.</p></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
-<script>
-const video=document.getElementById('video'), statusEl=document.getElementById('status'), startBtn=document.getElementById('start'), permission=document.getElementById('permission');
-const names=[
- ['❤️','Жүрек','heart'],['🌹','Раушан','rose'],['🌸','Гүл','flower'],['🦋','Көбелек','butterfly'],
- ['🪐','Планета','planet'],['🌌','Галактика','galaxy'],['💎','Кристалл','crystal'],['⭐','Жұлдыз','star'],
- ['🔥','От','fire'],['✨','Жарқыл','spark'],['🐠','Балық','fish'],['🕊️','Құс','bird'],
- ['🔷','Геометрия','geometry'],['💜','Жүрекшелер','hearts'],['🌈','Радуга','rainbow'],['💫','Спираль','spiral']
-];
-let current='heart', hand=null, pinch=0, handX=0, handY=0, lastFist=0, lastOpen=0, hue=0, burst=0;
-const menu=document.getElementById('items');
-names.forEach(([emoji,label,key],i)=>{let b=document.createElement('button');b.className='item'+(i===0?' active':'');b.innerHTML=`<b>${emoji}</b>${label}`;b.onclick=()=>select(key,b,label);menu.appendChild(b)});
-function select(key,btn,label){current=key;document.querySelectorAll('.item').forEach(x=>x.classList.remove('active'));btn.classList.add('active');document.getElementById('selected').textContent=label;makeObject()}
-const scene=new THREE.Scene(), camera3=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);camera3.position.z=8;
-const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('three'),alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0,0);
-scene.add(new THREE.AmbientLight(0xffffff,1.6));const light=new THREE.PointLight(0xffffff,2);light.position.set(3,4,7);scene.add(light);
-let root=new THREE.Group();scene.add(root);let particles=null;
-const mat=(c,metal=0,rough=.28)=>new THREE.MeshStandardMaterial({color:c,metalness:metal,roughness:rough,emissive:c,emissiveIntensity:.16});
-function addMesh(g,m,x=0,y=0,z=0,s=1){let o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.setScalar(s);root.add(o);return o}
-function makeObject(){
- while(root.children.length) {let o=root.children.pop();o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose()}
- const pink=mat(0xff3f9b,.25), gold=mat(0xffc94a,.55), cyan=mat(0x38e8ff,.3), purple=mat(0x9c62ff,.3), green=mat(0x5cffad,.2);
- if(current==='heart'||current==='hearts'){
-  let pts=[];for(let i=0;i<900;i++){let t=Math.random()*Math.PI*2;let x=16*Math.pow(Math.sin(t),3)/18;let y=(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/18;let k=.65+Math.random()*.35;pts.push(x*k,y*k,(Math.random()-.5)*.22)}
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));let p=new THREE.Points(geo,new THREE.PointsMaterial({color:0xff69bd,size:.035,transparent:true,opacity:.95}));root.add(p);
-  addMesh(new THREE.SphereGeometry(.48,32,24),pink,-.45,-.05,0,.75).scale.set(.8,1.0,.5);addMesh(new THREE.SphereGeometry(.48,32,24),pink,.45,-.05,0,.75).scale.set(.8,1,.5);
- }else if(current==='flower'||current==='rose'){
-  for(let i=0;i<9;i++){let a=i*Math.PI*2/9;let p=addMesh(new THREE.SphereGeometry(.35,24,16),current==='rose'?pink:mat([0xff4e9a,0xffc1e2,0xffa43b][i%3]),Math.cos(a)*.55,Math.sin(a)*.55,0,.85);p.scale.set(.48,.85,.22);p.rotation.z=a}
-  addMesh(new THREE.SphereGeometry(.28,24,18),gold);
-  let stem=addMesh(new THREE.CylinderGeometry(.035,.05,2,12),green,0,-1.15,0);stem.rotation.z=-.08;
- }else if(current==='butterfly'){
-  for(let side of [-1,1]){let a=addMesh(new THREE.SphereGeometry(.62,32,24),side===1?purple:cyan,side*.55,.35,0);a.scale.set(.85,1.1,.18);a.rotation.z=side*.35;let b=addMesh(new THREE.SphereGeometry(.42,24,18),pink,side*.55,-.42,0);b.scale.set(.8,1,.18)}
-  addMesh(new THREE.CylinderGeometry(.06,.08,.95,16),gold,0,0,0);
- }else if(current==='planet'){
-  addMesh(new THREE.SphereGeometry(1.15,48,32),mat(0x6c7dff,.35));let ring=addMesh(new THREE.TorusGeometry(1.75,.12,16,100),gold);ring.rotation.x=1.15;
-  addMesh(new THREE.SphereGeometry(.22,24,16),cyan,1.7,.8,.2);
- }else if(current==='galaxy'||current==='spiral'||current==='spark'||current==='fire'||current==='rainbow'){
-  let pts=[];for(let i=0;i<1800;i++){let a=i*.12,r=.04+i/1800*2.1;pts.push(Math.cos(a)*r,(Math.sin(a)*r)*(current==='rainbow'?.45:1),(Math.random()-.5)*.5)}
-  let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));root.add(new THREE.Points(geo,new THREE.PointsMaterial({color:current==='fire'?0xff8a28:current==='rainbow'?0xff75d1:0x70eaff,size:.045,transparent:true,opacity:.95})));
-  if(current==='rainbow')for(let i=0;i<6;i++){let arc=addMesh(new THREE.TorusGeometry(1.1+i*.12,.035,8,100,Math.PI),mat([0xff4e75,0xffb64d,0xffef68,0x5aff9a,0x53cfff,0xb77aff][i]));arc.rotation.z=Math.PI}
- }else if(current==='crystal'||current==='geometry'||current==='star'){
-  if(current==='crystal')addMesh(new THREE.OctahedronGeometry(1.25,0),cyan);
-  else if(current==='star'){let s=addMesh(new THREE.IcosahedronGeometry(1.25,1),gold);s.material.wireframe=true}
-  else {addMesh(new THREE.IcosahedronGeometry(1.15,1),purple);addMesh(new THREE.TorusGeometry(1.65,.035,8,100),cyan).rotation.x=.8}
- }else if(current==='fish'||current==='bird'){
-  let body=addMesh(new THREE.SphereGeometry(.85,32,24),current==='fish'?cyan:gold);body.scale.set(1.3,.65,.55);
-  let tail=addMesh(new THREE.ConeGeometry(.45,.8,3),pink,1.15,0,0);tail.rotation.z=-Math.PI/2;
-  addMesh(new THREE.SphereGeometry(.09,16,12),mat(0xffffff),-.55,.2,.48);
- }else{
-  for(let i=0;i<7;i++){let p=addMesh(new THREE.SphereGeometry(.18+Math.random()*.2,16,12),[pink,gold,cyan,purple,green][i%5],(Math.random()-.5)*2,(Math.random()-.5)*2,(Math.random()-.5));}
- }
-}
-makeObject();
-function animate(){
- requestAnimationFrame(animate);
- root.rotation.y+=(hand?((handX-.5)*.035:0):.004);root.rotation.x+=(hand?((.5-handY)*.025:0):.002);
- let target=pinch?1.0+pinch*1.4:1;let s=root.scale.x;let ns=THREE.MathUtils.lerp(s,target,.08);root.scale.setScalar(ns);
- root.position.x=hand?(handX-.5)*5:Math.sin(Date.now()*.0005)*.12;root.position.y=hand?(.5-handY)*2.6:Math.sin(Date.now()*.0008)*.12;
- if(burst>0){root.rotation.z+=.035;burst-=.025}
- renderer.render(scene,camera3);
-}animate();
-addEventListener('resize',()=>{camera3.aspect=innerWidth/innerHeight;camera3.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-async function startCamera(){
- startBtn.disabled=true;statusEl.textContent='Камераны қосып жатырмын…';
- try{
-  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:1280,height:720},audio:false});video.srcObject=stream;await video.play();
-  permission.style.display='none';statusEl.textContent='Камера қосылды · қолыңды көрсет';
-  if(!window.Hands||!window.Camera){statusEl.textContent='Қол тану кітапханасы жүктелмеді';return}
-  const hands=new Hands({locateFile:(file)=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
-  hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.6});
-  hands.onResults(res=>{
-   if(res.multiHandLandmarks&&res.multiHandLandmarks.length){
-    const lm=res.multiHandLandmarks[0];hand=true;handX=1-lm[9].x;handY=lm[9].y;
-    const d=Math.hypot(lm[4].x-lm[8].x,lm[4].y-lm[8].y);pinch=Math.max(0,Math.min(1,(.19-d)/.14));
-    const tips=[8,12,16,20], bases=[6,10,14,18];let open=tips.every((t,i)=>lm[t].y<lm[bases[i]].y);
-    let fist=tips.every((t,i)=>lm[t].y>lm[bases[i]].y);
-    if(open&&Date.now()-lastOpen>1800){burst=1;lastOpen=Date.now()}
-    if(fist&&Date.now()-lastFist>1400){hue=(hue+1)%5;root.children.forEach(o=>{if(o.material?.color)o.material.color.offsetHSL(.18,0,0)});lastFist=Date.now()}
-    document.getElementById('fallback').style.display='none';statusEl.textContent=pinch>.2?'🤏 Өлшемді басқар':'✋ Қол танылды';
-   }else{hand=false;pinch=0;document.getElementById('fallback').style.display='block';statusEl.textContent='Қолды камераға көрсет'}
-  });
-  const cam=new Camera(video,{onFrame:async()=>{await hands.send({image:video})},width:1280,height:720});cam.start();
- }catch(e){statusEl.textContent='Камера ашылмады: рұқсатты тексер';startBtn.disabled=false;alert('Камераға рұқсат бер. Chrome сұраса, «Разрешить» таңда. Егер файлдан ашсаң, Chrome баптауынан камераға рұқсатты тексер.')}
-}
-startBtn.onclick=startCamera;document.getElementById('enter').onclick=startCamera;
-</script>
-</body></html>
+startBtn.addEventListener('click', async () => {
+      startBtn.disabled = true;
+      fallbackEl.textContent = '';
+      statusEl.textContent = 'Камера қосылып жатыр...';
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Браузер getUserMedia қолдамайды.');
+        }
+
+        streamRef = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+
+        videoEl.srcObject = streamRef;
+        videoEl.style.display = 'block';
+        await videoEl.play();
+
+        permissionEl.style.display = 'none';
+        statusEl.textContent = 'Камера қосылды — қолды көрсет';
+
+        if (typeof window.Hands === 'function') {
+          handsInstance = new window.Hands({
+            locateFile: (file) => https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}
+          });
+          handsInstance.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.6
+          });
+          handsInstance.onResults((res) => {
+            const lm = res.multiHandLandmarks && res.multiHandLandmarks[0];
+            if (!lm) {
+              handDetected = false;
+              pinch = 0;
+              return;
+            }
+            handDetected = true;
+            handX = lm[9].x;
+            handY = lm[9].y;
+            const d = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+            pinch = Math.max(0, Math.min(1, (0.18 - d) / 0.14));
+          });
+          processHandsLoop();
+        } else {
+          statusEl.textContent = 'Камера қосылды (MediaPipe жүктелмеді)';
+        }
+      } catch (err) {
+        startBtn.disabled = false;
+        statusEl.textContent = 'Қате';
+        fallbackEl.textContent = Камера ашылмады: ${err && err.message ? err.message : err};
+      }
+    });
+  </script>
+</body>
+</html>
